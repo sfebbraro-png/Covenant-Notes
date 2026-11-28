@@ -28,24 +28,27 @@ $sub_error = isset($_GET['sub_error']) ? $_GET['sub_error'] : '';
 <?php require __DIR__ . '/lib/google-analytics.php'; ?>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<?php $home_seo_title = trim(setting('home_seo_title')); ?>
-<title><?= $home_seo_title !== '' ? e($home_seo_title) : e(setting('site_title')) . ' | Essays &amp; Devotionals' ?></title>
+<?php
+$home_seo_title = trim(setting('home_seo_title'));
+$home_title = $home_seo_title !== '' ? $home_seo_title : setting('site_title') . ' | Essays & Devotionals';
+?>
+<title><?= e($home_title) ?></title>
 <meta name="description" content="<?= e(setting('meta_description')) ?>">
 <link rel="canonical" href="<?= e(site_url('/')) ?>">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="<?= e(setting('site_title')) ?>">
-<meta property="og:title" content="<?= e(setting('site_title')) ?>">
+<meta property="og:title" content="<?= e($home_title) ?>">
 <meta property="og:description" content="<?= e(setting('meta_description')) ?>">
 <meta property="og:url" content="<?= e(site_url('/')) ?>">
-<meta property="og:image" content="<?= e(site_url(asset_path('/assets/og.png'))) ?>">
-<meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="1730">
-<meta property="og:image:height" content="909">
+<meta property="og:image" content="<?= e(site_url(asset_path('/assets/og.jpg'))) ?>">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="<?= e(setting('site_title')) ?>">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="<?= e(setting('site_title')) ?>">
+<meta name="twitter:title" content="<?= e($home_title) ?>">
 <meta name="twitter:description" content="<?= e(setting('meta_description')) ?>">
-<meta name="twitter:image" content="<?= e(site_url(asset_path('/assets/og.png'))) ?>">
+<meta name="twitter:image" content="<?= e(site_url(asset_path('/assets/og.jpg'))) ?>">
 <script type="application/ld+json"><?= json_encode(array(
     '@context' => 'https://schema.org',
     '@graph' => array(
@@ -103,7 +106,6 @@ $sub_error = isset($_GET['sub_error']) ? $_GET['sub_error'] : '';
         <a href="/about">About</a>
         <a href="#newsletter">Newsletter</a>
       </div>
-      <a class="approved-admin-link" href="/desk/" aria-label="Open the private writing desk"><span>Writing desk</span></a>
     </nav>
   </header>
 
@@ -132,11 +134,16 @@ $sub_error = isset($_GET['sub_error']) ? $_GET['sub_error'] : '';
         <span><?= reading_time_minutes($current['body']) ?> min read</span>
       </div>
       <p class="approved-scripture-ref"><?= e($current['scripture'] !== '' ? $current['scripture'] : $current['category']) ?></p>
-      <h2><?= e($current['title']) ?></h2>
+      <h2><a href="<?= e($current_url) ?>"><?= e($current['title']) ?></a></h2>
       <p class="approved-devotional-lede"><?= e($current['excerpt']) ?></p>
-      <div class="approved-devotional-body"><?= render_body($current['body']) ?></div>
+      <?php
+        $current_blocks = preg_split('/\R\s*\R/', trim($current['body']));
+        $current_preview = implode("\n\n", array_slice($current_blocks, 0, 2));
+        $current_kind = strtolower($current['category']) === 'essay' ? 'essay' : 'devotional';
+      ?>
+      <div class="approved-devotional-body"><?= render_body($current_preview) ?></div>
       <div class="approved-devotional-share">
-        <a class="approved-text-link" href="<?= e($current_url) ?>">Open shareable page <span aria-hidden="true">&rarr;</span></a>
+        <a class="approved-text-link" href="<?= e($current_url) ?>">Read the full <?= e($current_kind) ?> <span aria-hidden="true">&rarr;</span></a>
         <a class="approved-text-link" href="<?= e($current_facebook_url) ?>" target="_blank" rel="noopener">Share on Facebook <span aria-hidden="true">&#8599;</span></a>
       </div>
     </article>

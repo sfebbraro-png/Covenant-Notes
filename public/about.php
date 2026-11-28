@@ -20,11 +20,14 @@ $substack_url = setting('substack_url');
 <meta property="og:title" content="About <?= e($author_name) ?>">
 <meta property="og:description" content="<?= e($about_description) ?>">
 <meta property="og:url" content="<?= e($about_url) ?>">
-<meta property="og:image" content="<?= e(site_url(asset_path('/assets/og.png'))) ?>">
+<meta property="og:image" content="<?= e(site_url(asset_path('/assets/og.jpg'))) ?>">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="About <?= e($author_name) ?>">
 <meta name="twitter:description" content="<?= e($about_description) ?>">
-<meta name="twitter:image" content="<?= e(site_url(asset_path('/assets/og.png'))) ?>">
+<meta name="twitter:image" content="<?= e(site_url(asset_path('/assets/og.jpg'))) ?>">
 <script type="application/ld+json"><?= json_encode(array(
     '@context' => 'https://schema.org',
     '@type' => 'Person',
@@ -35,6 +38,7 @@ $substack_url = setting('substack_url');
     'image' => site_url(asset_path('/assets/steve-febbraro.jpg')),
     'sameAs' => array_values(array_filter(array($substack_url, 'https://www.amazon.com/stores/author/B0HJ7L22ZV/allbooks'))),
 ), JSON_UNESCAPED_SLASHES) ?></script>
+<link rel="alternate" type="application/rss+xml" title="<?= e(setting('site_title')) ?>" href="/feed.php">
 <link rel="stylesheet" href="<?= e(asset_path('/assets/site.css')) ?>">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
@@ -51,7 +55,6 @@ $substack_url = setting('substack_url');
     <div class="approved-nav-links">
       <a href="/#devotional">Devotions / Essays</a><a href="/#archive">Archive</a><a href="/about" aria-current="page">About</a><a href="/#newsletter">Newsletter</a>
     </div>
-    <a class="approved-admin-link" href="/desk/" aria-label="Open the private writing desk"><span>Writing desk</span></a>
   </nav>
 </header>
 

@@ -41,16 +41,16 @@ $modified_iso = $post && $post['updated_at'] !== '' ? date(DATE_ATOM, strtotime(
 <meta property="og:title" content="<?= e($post['title']) ?>">
 <meta property="og:description" content="<?= e($post['excerpt']) ?>">
 <meta property="og:url" content="<?= e($post_url) ?>">
-<meta property="og:image" content="<?= e(site_url(asset_path('/assets/og.png'))) ?>">
-<meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="1730">
-<meta property="og:image:height" content="909">
+<meta property="og:image" content="<?= e(site_url(asset_path('/assets/og.jpg'))) ?>">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="<?= e($post['title']) ?> — <?= e(setting('site_title')) ?>">
 <meta property="article:published_time" content="<?= e($post['published_at']) ?>">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="<?= e($post['title']) ?>">
 <meta name="twitter:description" content="<?= e($post['excerpt']) ?>">
-<meta name="twitter:image" content="<?= e(site_url(asset_path('/assets/og.png'))) ?>">
+<meta name="twitter:image" content="<?= e(site_url(asset_path('/assets/og.jpg'))) ?>">
 <script type="application/ld+json"><?= json_encode(array(
     '@context' => 'https://schema.org', '@type' => 'Article',
     'headline' => $post['title'], 'description' => $post['excerpt'],
@@ -59,9 +59,9 @@ $modified_iso = $post && $post['updated_at'] !== '' ? date(DATE_ATOM, strtotime(
     'mainEntityOfPage' => array('@type' => 'WebPage', '@id' => $post_url),
     'image' => array(
         '@type' => 'ImageObject',
-        'url' => site_url(asset_path('/assets/og.png')),
-        'width' => 1730,
-        'height' => 909,
+        'url' => site_url(asset_path('/assets/og.jpg')),
+        'width' => 1200,
+        'height' => 630,
     ),
     'author' => array(
         '@type' => 'Person',
@@ -79,6 +79,7 @@ $modified_iso = $post && $post['updated_at'] !== '' ? date(DATE_ATOM, strtotime(
     )
 ), JSON_UNESCAPED_SLASHES) ?></script>
 <?php endif; ?>
+<link rel="alternate" type="application/rss+xml" title="<?= e(setting('site_title')) ?>" href="/feed.php">
 <link rel="stylesheet" href="<?= e(asset_path('/assets/site.css')) ?>">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
@@ -95,7 +96,6 @@ $modified_iso = $post && $post['updated_at'] !== '' ? date(DATE_ATOM, strtotime(
     <div class="approved-nav-links">
       <a href="/#devotional">Devotions / Essays</a><a href="/#archive">Archive</a><a href="/about">About</a><a href="/#newsletter">Newsletter</a>
     </div>
-    <a class="approved-admin-link" href="/desk/" aria-label="Open the private writing desk"><span>Writing desk</span></a>
   </nav>
 </header>
 
