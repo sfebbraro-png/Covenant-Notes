@@ -1,26 +1,24 @@
 <?php
-require_once __DIR__ . '/lib/bootstrap.php';
-
-$posts = db()->query("SELECT * FROM posts WHERE status = 'published'
-                      ORDER BY published_at DESC, id DESC")->fetchAll();
-$current = isset($posts[0]) ? $posts[0] : null;
-// The newest post already appears in full as today's devotional above, so
-// the archive list starts with the second-newest to avoid showing it twice.
-$archives = array_slice($posts, 1);
-$devotional_count = 0;
-$essay_count = 0;
-foreach ($archives as $entry) {
-    if (strtolower($entry['category']) === 'essay') $essay_count++; else $devotional_count++;
+// Only the form needs a session and a per-reader token.
+$signup = isset($_GET['signup']) || isset($_GET['sub_error']) || isset($_GET['subscribed']);
+if ($signup) {
+    require __DIR__.'/lib/bootstrap.php';
+    header('Cache-Control: private, no-store');
+    header('X-Robots-Tag: noindex');
+} else {
+    date_default_timezone_set('America/New_York');
+    require __DIR__.'/lib/db.php';
+    require __DIR__.'/lib/helpers.php';
+    header('Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=60');
 }
-$archive_counts = array();
-if ($devotional_count) $archive_counts[] = $devotional_count . ' ' . ($devotional_count === 1 ? 'devotional' : 'devotionals');
-if ($essay_count) $archive_counts[] = $essay_count . ' ' . ($essay_count === 1 ? 'essay' : 'essays');
-$archive_summary = $archive_counts ? implode(' · ', $archive_counts) . ' in the archive' : 'The archive is filling up.';
-$current_url = $current ? post_url($current['slug']) : '';
-$current_facebook_url = $current_url !== '' ? 'https://www.facebook.com/sharer/sharer.php?u=' . rawurlencode($current_url) : '';
-
-$subscribed = isset($_GET['subscribed']);
-$sub_error = isset($_GET['sub_error']) ? $_GET['sub_error'] : '';
+$posts=db()->query("SELECT slug,title,category,scripture,excerpt,published_at FROM posts WHERE status='published' ORDER BY published_at DESC,id DESC")->fetchAll();
+$current=array_shift($posts);
+if ($current) {
+    $stmt=db()->prepare('SELECT body FROM posts WHERE slug=?');
+    $stmt->execute([$current['slug']]);
+    $minutes=reading_time_minutes($stmt->fetchColumn());
+}
+$books='https://www.amazon.com/stores/author/B0HJ7L22ZV/allbooks';
 ?>
 <!doctype html>
 <html lang="en">
@@ -81,188 +79,120 @@ $home_title = $home_seo_title !== '' ? $home_seo_title : setting('site_title') .
             'sameAs' => array_values(array_filter(array(setting('substack_url')))),
         ),
     ),
-), JSON_UNESCAPED_SLASHES) ?></script>
+), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <link rel="alternate" type="application/rss+xml" title="<?= e(setting('site_title')) ?>" href="/feed.php">
-<link rel="stylesheet" href="<?= e(asset_path('/assets/site.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_path('/assets/valley.css')) ?>">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/favicon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
 </head>
-<body class="approved-design">
-<main id="top">
-  <header class="approved-header">
-    <nav class="approved-nav shell" aria-label="Main navigation">
-      <a class="approved-brand" href="/" aria-label="<?= e(setting('site_title')) ?> home">
-        <span class="approved-brand-mark" aria-hidden="true">C</span>
-        <span>
-          <strong><?= e(setting('site_title')) ?></strong>
-          <small>Devotions &amp; essays by <?= e(setting('author_name', 'Steve Febbraro')) ?></small>
-        </span>
-      </a>
-      <div class="approved-nav-links">
-        <a href="#devotional">Devotions / Essays</a>
-        <a href="#archive">Archive</a>
-        <a href="/about">About</a>
-        <a href="#newsletter">Newsletter</a>
-      </div>
-    </nav>
-  </header>
-
-  <section class="approved-hero">
-    <div class="approved-hero-rule" aria-hidden="true"></div>
-    <div class="shell approved-hero-inner">
-      <p class="approved-eyebrow">Scripture &middot; Reflection &middot; Reformed Faith</p>
-      <h1 class="approved-home-title">Reformed Devotionals &amp; Christian Essays</h1>
-      <blockquote>&ldquo;The Bible is the school<br class="approved-desktop-break"> of the Holy Spirit.&rdquo;</blockquote>
-      <p class="approved-quote-byline">&mdash; John Calvin</p>
-      <a class="approved-hero-link" href="#devotional">Read today&rsquo;s devotional <span aria-hidden="true">&darr;</span></a>
-    </div>
-  </section>
-
-  <?php if ($current): ?>
-  <section class="approved-current shell" id="devotional">
-    <aside class="approved-section-intro">
-      <span class="approved-section-number">01</span>
-      <p class="approved-eyebrow">Today&rsquo;s devotional</p>
-      <p>A quiet moment in the Word for the middle of an ordinary day.</p>
-      <a class="approved-home-link" href="#top">Back to homepage <span aria-hidden="true">&uarr;</span></a>
-    </aside>
-    <article class="approved-devotional-card">
-      <div class="approved-devotional-meta">
-        <time datetime="<?= e($current['published_at']) ?>"><?= e(format_date($current['published_at'])) ?></time>
-        <span><?= reading_time_minutes($current['body']) ?> min read</span>
-      </div>
-      <p class="approved-scripture-ref"><?= e($current['scripture'] !== '' ? $current['scripture'] : $current['category']) ?></p>
-      <h2><a href="<?= e($current_url) ?>"><?= e($current['title']) ?></a></h2>
-      <p class="approved-devotional-lede"><?= e($current['excerpt']) ?></p>
-      <?php
-        $current_blocks = preg_split('/\R\s*\R/', trim($current['body']));
-        $current_preview = implode("\n\n", array_slice($current_blocks, 0, 2));
-        $current_kind = strtolower($current['category']) === 'essay' ? 'essay' : 'devotional';
-      ?>
-      <div class="approved-devotional-body"><?= render_body($current_preview) ?></div>
-      <div class="approved-devotional-share">
-        <a class="approved-text-link" href="<?= e($current_url) ?>">Read the full <?= e($current_kind) ?> <span aria-hidden="true">&rarr;</span></a>
-        <a class="approved-text-link" href="<?= e($current_facebook_url) ?>" target="_blank" rel="noopener">Share on Facebook <span aria-hidden="true">&#8599;</span></a>
-      </div>
-    </article>
-  </section>
-  <?php endif; ?>
-
-  <section class="approved-archive" id="archive">
-    <div class="shell">
-      <div class="approved-section-heading">
-        <div>
-          <span class="approved-section-number">02</span>
-          <p class="approved-eyebrow">From the archive</p>
-          <a class="approved-home-link" href="#top">Back to homepage <span aria-hidden="true">&uarr;</span></a>
-        </div>
-        <div class="approved-archive-heading-copy">
-          <h2>Return to the Word,<br>again and again.</h2>
-          <p class="approved-archive-count"><?= e($archive_summary) ?></p>
-        </div>
-      </div>
-      <?php if ($archives): ?>
-      <div class="approved-archive-list">
-        <?php foreach ($archives as $index => $post): ?>
-        <article class="approved-archive-row">
-          <div class="approved-archive-index" aria-hidden="true"><?= str_pad((string)($index + 1), 2, '0', STR_PAD_LEFT) ?></div>
-          <div class="approved-archive-copy">
-            <p class="approved-scripture-ref"><?= e($post['scripture'] !== '' ? $post['scripture'] : $post['category']) ?></p>
-            <h3><a href="<?= e(post_path($post['slug'])) ?>"><?= e($post['title']) ?></a></h3>
-            <p><?= e($post['excerpt']) ?></p>
-          </div>
-          <div class="approved-archive-meta">
-            <time datetime="<?= e($post['published_at']) ?>"><?= e(format_date($post['published_at'])) ?></time>
-            <span><?= reading_time_minutes($post['body']) ?> min read</span>
-          </div>
-          <span class="approved-archive-arrow" aria-hidden="true">&rarr;</span>
-        </article>
-        <?php endforeach; ?>
-      </div>
-      <?php else: ?>
-      <p class="approved-empty">More devotionals and essays will appear here as they are published.</p>
-      <?php endif; ?>
-    </div>
-  </section>
-
-  <section class="approved-about shell" id="about">
-    <div class="approved-about-portrait" aria-hidden="true"><span>C</span><small>Coram Deo</small></div>
-    <div class="approved-about-copy">
-      <span class="approved-section-number">03</span>
-      <p class="approved-eyebrow"><?= e(setting('about_eyebrow', 'About the writer')) ?></p>
-      <h2><?= e(setting('about_heading')) ?></h2>
-      <?= render_body(setting('about_body')) ?>
-      <p class="approved-signature"><?= e(setting('author_name', 'Steve')) ?></p>
-      <a class="approved-text-link" href="/about">Read more about Steve <span aria-hidden="true">&rarr;</span></a>
-      <a class="approved-home-link" href="#top">Back to homepage <span aria-hidden="true">&uarr;</span></a>
-    </div>
-  </section>
-
-  <section class="approved-books" id="books">
-    <div class="shell">
-      <p class="approved-eyebrow">Books by Steve</p>
-      <h2 class="approved-books-title">Eight books on the Christian life</h2>
-      <div class="approved-books-grid">
-        <img src="<?= e(asset_path('/assets/book-eight-essays.jpg')) ?>" alt="Cover of Eight Essays on the Christian Life by Steve Febbraro" loading="lazy">
-        <img src="<?= e(asset_path('/assets/book-1-peter.jpg')) ?>" alt="Cover of 1 Peter: Living Stones, Living Hope by Steve Febbraro" loading="lazy">
-        <img src="<?= e(asset_path('/assets/book-fear-final-word.jpg')) ?>" alt="Cover of Fear Didn't Get the Final Word by Steve Febbraro" loading="lazy">
-        <img src="<?= e(asset_path('/assets/book-the-bible-is-upside-down.jpg')) ?>" alt="Cover of The Bible Is Upside Down by Steve Febbraro" loading="lazy">
-      </div>
-      <p class="approved-books-text">Steve Febbraro is the author of eight books on the Christian life, including Eight Essays on the Christian Life and The Lord Is My Shepherd, free in ebook.</p>
-      <a class="approved-books-button" href="https://www.amazon.com/stores/author/B0HJ7L22ZV/allbooks" target="_blank" rel="noopener">See all 8 books on Amazon</a>
-    </div>
-  </section>
-
-  <?php if (setting('substack_url') !== ''): ?>
-  <section class="approved-substack">
-    <div class="shell approved-substack-inner">
-      <div>
-        <p class="approved-eyebrow">Essays &amp; longer reads</p>
-        <h2><?= e(setting('substack_heading', 'Essays, here or on Substack.')) ?></h2>
-        <a class="approved-home-link approved-light" href="#top">Back to homepage <span aria-hidden="true">&uarr;</span></a>
-      </div>
-      <div class="approved-substack-copy">
-        <p><?= e(setting('substack_text')) ?></p>
-        <a class="approved-light-button" href="<?= e(setting('substack_url')) ?>" target="_blank" rel="noopener">Visit Steve&rsquo;s Substack <span aria-hidden="true">&#8599;</span></a>
-      </div>
-    </div>
-  </section>
-  <?php endif; ?>
-
-  <section class="approved-newsletter" id="newsletter">
-    <div class="approved-newsletter-mark" aria-hidden="true">&#10022;</div>
-    <div class="shell approved-newsletter-inner">
-      <p class="approved-eyebrow">A devotional in your inbox</p>
-      <h2><?= e(setting('newsletter_heading')) ?></h2>
-      <p>Receive thoughtful encouragement rooted in Scripture.</p>
-      <?php if ($subscribed): ?>
-        <p class="approved-form-message approved-success"><strong>Thank you &mdash; you&rsquo;re on the list.</strong></p>
-      <?php else: ?>
-        <form class="approved-newsletter-form" method="post" action="/subscribe.php">
-          <?= csrf_field() ?>
-          <label class="approved-newsletter-label" for="newsletter-email">Email address</label>
-          <input id="newsletter-email" type="email" name="email" required placeholder="Your email address" aria-label="Email address">
-          <button type="submit">Join the newsletter</button>
-        </form>
-      <?php endif; ?>
-      <?php if ($sub_error): ?><p class="approved-form-message approved-error"><?= e($sub_error) ?></p><?php endif; ?>
-      <small>No noise. Just thoughtful encouragement rooted in Scripture. Unsubscribe anytime.</small>
-      <a class="approved-home-link approved-centered" href="#top">Back to homepage <span aria-hidden="true">&uarr;</span></a>
-    </div>
-  </section>
-
-  <footer class="approved-footer">
-    <div class="shell approved-footer-inner">
-      <div class="approved-brand approved-footer-brand">
-        <span class="approved-brand-mark" aria-hidden="true">C</span>
-        <span><strong><?= e(setting('site_title')) ?></strong><small>Devotions &amp; essays by <?= e(setting('author_name', 'Steve Febbraro')) ?></small></span>
-      </div>
-      <p>&copy; <?= date('Y') ?> <?= e(setting('author_name', 'Steve Febbraro')) ?>. Soli Deo Gloria.</p>
-      <div><a href="/about">About</a><a href="<?= e(setting('substack_url')) ?>" target="_blank" rel="noopener">Substack</a></div>
-    </div>
-  </footer>
+<body id="top">
+<a class="skip" href="#devotional">Skip to writing</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="book" viewBox="0 0 54 46">
+<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+<path d="M27 39Q18 31 6 32V12Q17 12 27 21Q37 12 48 12V32Q36 31 27 39V21M2 17V37Q15 35 27 42Q39 35 52 37V17"/>
+<path d="M27 2V16M21 7H33" stroke="#a87431" stroke-width="2.6"/></g></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+</defs></svg>
+<header><nav class="wrap" aria-label="Main">
+<a class="brand" href="#top"><svg aria-hidden="true"><use href="#book"/></svg>The Covenant Blog</a>
+<div id="links"><a href="#devotional">Latest</a><a href="#archive">Archive</a><a href="#books">Books</a><a href="#about">About Steve</a></div>
+<a class="btn" href="#newsletter"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg>Subscribe</a>
+<button id="toggle" hidden aria-controls="links" aria-expanded="false" aria-label="Menu">☰</button>
+</nav></header>
+<main>
+<section class="hero">
+<img src="/assets/valley.webp" alt="" fetchpriority="high">
+<div class="wrap">
+<div class="label">By Steve Febbraro</div>
+<h1>Reformed Devotionals<br><em>&amp; Christian Essays</em></h1>
+<p>“The Bible is the school of the Holy Spirit.” <span>— John Calvin</span></p>
+<div class="actions"><a class="btn" href="#devotional">Read the latest <svg><use href="#arrow"/></svg></a><a class="text" href="#archive">Browse the archive</a></div>
+</div></section>
+<div class="wrap feature" id="devotional">
+<?php if ($current): ?>
+<article>
+<div class="label">Latest <?= e($current['category']) ?></div>
+<h2><a href="<?= e(post_path($current['slug'])) ?>"><?= e($current['title']) ?></a></h2>
+<div class="meta"><?= e(format_date($current['published_at'])) ?> &nbsp;·&nbsp; <?= $minutes ?> min read <?php if($current['scripture']): ?> &nbsp;·&nbsp; <strong><?= e($current['scripture']) ?></strong><?php endif ?></div>
+<p><?= e($current['excerpt']) ?></p>
+<a class="more" href="<?= e(post_path($current['slug'])) ?>">Continue reading <svg><use href="#arrow"/></svg></a>
+</article>
+<?php endif ?>
+<aside id="about">
+<div class="person"><img src="/assets/steve-febbraro.jpg" alt="Steve Febbraro" width="84" height="84"><div><div class="label">About the writer</div><h2>Steve Febbraro</h2></div></div>
+<p>At forty, I read the entire Bible. I finished it and realized I still didn’t know God.</p>
+<p>That discovery shapes what I write here and what I teach in Bible study in Virginia Beach.</p>
+<a class="more" href="/about">More about me <svg><use href="#arrow"/></svg></a>
+</aside></div>
+<section id="archive" class="wrap block">
+<div class="heading"><h2>From the archive</h2><div class="filters" hidden>
+<button aria-pressed="true">All</button><button aria-pressed="false">Devotionals</button><button aria-pressed="false">Essays</button></div></div>
+<?php foreach($posts as $post): ?>
+<a class="row" data-type="<?= strtolower($post['category'])==='essay'?'Essays':'Devotionals' ?>" href="<?= e(post_path($post['slug'])) ?>">
+<span class="meta"><?= e(format_date($post['published_at'])) ?></span>
+<span><?= e($post['title']) ?></span><svg><use href="#arrow"/></svg></a>
+<?php endforeach ?>
+<p id="empty" hidden>No entries in this category yet.</p>
+<button hidden class="more" id="expand">Show all writing ↓</button>
+</section>
+<section id="books"><div class="wrap shelf"><div>
+<div class="label">Books by Steve</div><h2>Eight books on the Christian life</h2>
+<p>Explore my books on 1 Peter, Psalm 23, and the Christian life. <em>The Lord Is My Shepherd</em> is free as an ebook.</p>
+<a class="more" href="<?= $books ?>">See all eight on Amazon ↗</a></div>
+<a class="covers" href="<?= $books ?>">
+<?php foreach(['eight-essays'=>'Eight Essays on the Christian Life','1-peter'=>'1 Peter, Living Stones, Living Hope','fear-final-word'=>'Fear Didn’t Get the Final Word','the-bible-is-upside-down'=>'The Bible Is Upside Down'] as $file=>$title): ?>
+<img loading="lazy" src="/assets/valley-<?= $file ?>.webp" alt="<?= e($title) ?>">
+<?php endforeach ?>
+</a></div></section>
+<section id="newsletter"><div class="wrap" id="subscribe">
+<h2>Letters from Steve</h2>
+<?php if(isset($_GET['subscribed'])): ?><p>Thank you for subscribing.</p>
+<?php else: ?>
+<p>Receive new devotionals and essays by email.</p>
+<?php if($signup): ?>
+<?php if(isset($_GET['sub_error'])): ?><p role="alert">Please enter a valid email address.</p><?php endif ?>
+<form method="post" action="/subscribe.php"><?= csrf_field() ?>
+<input type="email" name="email" required autocomplete="email" placeholder="Your email address" aria-label="Your email address">
+<button class="btn">Subscribe</button></form>
+<?php else: ?><a class="btn" href="/?signup=1#subscribe">Join the newsletter <svg><use href="#arrow"/></svg></a><?php endif ?>
+<?php endif ?>
+</div></section>
 </main>
-</body>
-</html>
+<footer class="wrap"><span>© <?= date('Y') ?> Steve Febbraro</span><a href="<?= e(setting('substack_url')) ?>">Substack ↗</a><a href="/feed.php">RSS</a><a href="#top">Back to top ↑</a></footer>
+<script>
+const menu=document.querySelector('#toggle'), links=document.querySelector('#links');
+menu.hidden=false;
+document.querySelector('nav').classList.add('ready');
+function setMenu(open){
+  links.classList.toggle('open',open);
+  menu.setAttribute('aria-expanded',String(open));
+}
+menu.onclick=()=>setMenu(!links.classList.contains('open'));
+links.onclick=()=>setMenu(false);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && links.classList.contains('open')){setMenu(false);menu.focus()}
+});
+const filters=document.querySelector('.filters'), rows=[...document.querySelectorAll('.row')], expand=document.querySelector('#expand');
+function showRows(filter,all=false){
+ let count=0;
+ for(const row of rows){
+   const match=filter==='All'||row.dataset.type===filter;
+   if(match) count++;
+   row.hidden=!match||(!all && count>5);
+ }
+ document.querySelector('#empty').hidden=count!==0;
+ expand.hidden=count<=5;
+ expand.textContent=all?'Show fewer ↑':'Show all ('+count+') ↓';
+ expand.onclick=()=>{showRows(filter,!all); if(all) filters.querySelector('[aria-pressed=true]').focus()};
+}
+filters.hidden=false;
+for(const button of filters.children) button.onclick=()=>{
+ for(const other of filters.children) other.setAttribute('aria-pressed',String(button===other));
+ showRows(button.textContent);
+};
+showRows('All');
+</script>
+</body></html>
