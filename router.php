@@ -13,6 +13,51 @@ if (strpos($host, 'www.') === 0) {
     return true;
 }
 
+// Database snapshot for the nightly off-site backup (.github/workflows/
+// backup.yml). It answers only to the secret BACKUP_TOKEN, sent in the
+// X-Backup-Token header; without it, or when no token is configured, the
+// address looks like any other missing page.
+if ($path === '/backup') {
+    $expected = getenv('BACKUP_TOKEN');
+    $given = isset($_SERVER['HTTP_X_BACKUP_TOKEN']) ? $_SERVER['HTTP_X_BACKUP_TOKEN'] : '';
+    if ($expected === false || strlen($expected) < 32 || !is_string($given) || !hash_equals($expected, $given)) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo "Not found";
+        return true;
+    }
+
+    require_once __DIR__ . '/public/lib/db.php';
+    $snapshot = tempnam(sys_get_temp_dir(), 'blog-backup-');
+    $packed = $snapshot . '.gz';
+    unlink($snapshot); // VACUUM INTO refuses to overwrite an existing file
+    try {
+        // A consistent copy taken by SQLite itself, safe while the site is
+        // serving and writing.
+        db()->prepare('VACUUM INTO ?')->execute(array($snapshot));
+        $in = fopen($snapshot, 'rb');
+        $out = gzopen($packed, 'wb6');
+        while (!feof($in)) gzwrite($out, fread($in, 1048576));
+        fclose($in);
+        gzclose($out);
+
+        header('Content-Type: application/gzip');
+        header('Content-Disposition: attachment; filename="blog.sqlite.gz"');
+        header('Cache-Control: private, no-store');
+        header('X-Robots-Tag: noindex');
+        header('Content-Length: ' . filesize($packed));
+        readfile($packed);
+    } catch (Exception $e) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo "Backup failed";
+        error_log('backup: ' . $e->getMessage());
+    }
+    @unlink($snapshot);
+    @unlink($packed);
+    return true;
+}
+
 // Compress page output for browsers that accept gzip. Static files are
 // handled separately below and opt out of this buffer before they are served.
 if (extension_loaded('zlib') && !ini_get('zlib.output_compression')) {

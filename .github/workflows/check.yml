@@ -63,6 +63,7 @@ jobs:
           check /data/blog.sqlite               404
           check /lib/db.php                     404
           check /no-such-post                   404
+          check /backup                         404
           docker exec blog php bin/sync-subscribers.php || { echo "FAIL sync-subscribers"; fail=1; }
           if [ $fail -ne 0 ]; then docker logs blog; exit 1; fi
 

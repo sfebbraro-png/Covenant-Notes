@@ -1,0 +1,79 @@
+name: Nightly backup
+
+# Downloads a snapshot of the live database, checks it, encrypts it with
+# BACKUP_PASSPHRASE and keeps it for 90 days as a workflow artifact.
+# The repository is public, so only the encrypted file is ever stored.
+# Restore steps: BACKUPS.md
+on:
+  schedule:
+    - cron: '17 7 * * *'   # every night, about 2:17 a.m. Eastern
+  workflow_dispatch:         # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://thecovenantblog.org
+    steps:
+      - name: Check secrets are set
+        env:
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$BACKUP_TOKEN" ] || { echo "::error::BACKUP_TOKEN secret is not set"; exit 1; }
+          [ ${#BACKUP_PASSPHRASE} -ge 12 ] || { echo "::error::BACKUP_PASSPHRASE secret is missing or shorter than 12 characters"; exit 1; }
+
+      - name: Download snapshot
+        env:
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          curl -fsS --retry 3 --retry-delay 15 --retry-all-errors --max-time 120 \
+            -H "X-Backup-Token: $BACKUP_TOKEN" \
+            -o blog.sqlite.gz "$SITE/backup"
+
+      - name: Verify snapshot
+        run: |
+          gunzip -t blog.sqlite.gz
+          gunzip -c blog.sqlite.gz > blog.sqlite
+          python3 - <<'EOF'
+          import sqlite3, sys
+          db = sqlite3.connect('file:blog.sqlite?mode=ro', uri=True)
+          check = db.execute('PRAGMA integrity_check').fetchone()[0]
+          if check != 'ok':
+              sys.exit(f'integrity check failed: {check}')
+          posts = db.execute("SELECT COUNT(*) FROM posts WHERE status='published'").fetchone()[0]
+          subs = db.execute('SELECT COUNT(*) FROM subscribers').fetchone()[0]
+          if posts == 0:
+              sys.exit('snapshot has no published posts; refusing to keep it')
+          print(f'ok: {posts} published posts, {subs} subscribers')
+          EOF
+          rm blog.sqlite
+
+      - name: Encrypt and prove it decrypts
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          name="covenant-blog-$(date -u +%Y-%m-%d).sqlite.gz.enc"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -salt \
+            -pass env:BACKUP_PASSPHRASE -in blog.sqlite.gz -out "$name"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 \
+            -pass env:BACKUP_PASSPHRASE -in "$name" | cmp - blog.sqlite.gz
+          rm blog.sqlite.gz
+          echo "NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Store encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
