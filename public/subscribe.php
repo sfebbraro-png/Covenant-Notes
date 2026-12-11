@@ -25,29 +25,8 @@ try {
     // Duplicate email: treat as success, the reader is already subscribed.
 }
 
-// Forward to the newsletter service when an API key is configured.
-$environment_key = getenv('BUTTONDOWN_API_KEY');
-$api_key = $environment_key !== false && trim($environment_key) !== ''
-    ? trim($environment_key)
-    : setting('newsletter_api_key');
-if ($api_key !== '') {
-    $ch = curl_init('https://api.buttondown.com/v1/subscribers');
-    curl_setopt_array($ch, array(
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode(array('email_address' => $email)),
-        CURLOPT_HTTPHEADER => array(
-            'Authorization: Token ' . $api_key,
-            'Content-Type: application/json',
-        ),
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 8,
-    ));
-    curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    if ($code >= 200 && $code < 300) {
-        db()->prepare('UPDATE subscribers SET synced = 1 WHERE email = ?')->execute(array($email));
-    }
-}
+// The email service is contacted by bin/sync-subscribers.php, which the
+// container runs every minute. Doing it here made every signup wait on
+// Buttondown and tied up a server worker while it did.
 
 redirect($return . $sep . 'subscribed=1#subscribe');

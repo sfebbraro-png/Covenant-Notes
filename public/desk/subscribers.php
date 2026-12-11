@@ -22,7 +22,7 @@ if (isset($_GET['export'])) {
 }
 
 $subs = db()->query('SELECT * FROM subscribers ORDER BY created_at DESC')->fetchAll();
-$has_key = setting('newsletter_api_key') !== '';
+$has_key = newsletter_api_key() !== '';
 
 desk_header('subscribers', 'Subscribers');
 flash();
@@ -31,7 +31,7 @@ flash();
   <?php if (!$has_key): ?>
   <div class="notice" style="margin:0 0 1.4rem">Subscribers are being stored here on the site. Add your
     newsletter API key under <a href="settings.php">Settings</a> and new subscribers will also be sent
-    to your email service automatically.</div>
+    to your email service automatically, within a minute or two of signing up.</div>
   <?php endif; ?>
   <div class="btn-row" style="margin:0 0 1.4rem">
     <a class="btn ghost" href="subscribers.php?export=1">Download CSV</a>
@@ -46,7 +46,7 @@ flash();
     <tr>
       <td style="font-family:var(--sans);font-size:.95rem"><?= e($s['email']) ?></td>
       <td><small><?= e(format_date(substr($s['created_at'], 0, 10))) ?></small></td>
-      <td><?= $s['synced'] ? 'Yes' : 'Stored locally' ?></td>
+      <td><?= (int)$s['synced'] === 1 ? 'Yes' : ((int)$s['synced'] === -1 ? 'Rejected by email service' : ($has_key ? 'Queued' : 'Stored locally')) ?></td>
       <td>
         <form method="post" onsubmit="return confirm('Remove this subscriber?')" style="margin:0">
           <?= csrf_field() ?>

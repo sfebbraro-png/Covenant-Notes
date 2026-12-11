@@ -6,5 +6,6 @@ RUN docker-php-ext-install pdo_sqlite curl
 WORKDIR /app
 COPY . .
 
+ENV PHP_CLI_SERVER_WORKERS=4
 EXPOSE 8080
-CMD php -S 0.0.0.0:${PORT:-8080} -t public router.php
+CMD ["sh", "start.sh"]

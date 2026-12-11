@@ -1,0 +1,72 @@
+name: Check site
+
+# Builds the same Docker image Railway deploys, starts it on a fresh
+# database, and makes sure the main pages load without PHP errors.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t covenant-blog .
+
+      - name: Check PHP syntax
+        run: |
+          docker run --rm covenant-blog sh -c \
+            'find . -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l > /dev/null'
+
+      - name: Start site
+        run: |
+          docker run -d --name blog -e PORT=8080 -p 8080:8080 covenant-blog
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:8080/ > /dev/null && exit 0
+            sleep 1
+          done
+          docker logs blog
+          exit 1
+
+      - name: Check pages
+        run: |
+          set -u
+          fail=0
+          check() {
+            # check <path> <expected status> [text the page must contain]
+            body=$(mktemp)
+            status=$(curl -s -o "$body" -w '%{http_code}' "http://127.0.0.1:8080$1")
+            if [ "$status" != "$2" ]; then
+              echo "FAIL $1: expected $2, got $status"; fail=1
+            elif grep -qiE '(fatal error|parse error|warning:|notice:|deprecated:)' "$body"; then
+              echo "FAIL $1: PHP error in output"; grep -iE '(fatal|parse error|warning:|notice:)' "$body" | head -3; fail=1
+            elif [ -n "${3:-}" ] && ! grep -q "$3" "$body"; then
+              echo "FAIL $1: missing \"$3\""; fail=1
+            else
+              echo "ok   $1 ($status)"
+            fi
+          }
+          check /                               200 'From the archive'
+          check '/?signup=1'                    200 'name="csrf"'
+          check /about                          200
+          check /the-patience-of-ordinary-grace 200
+          check /feed.php                       200 '<rss'
+          check /sitemap.xml                    200 '<urlset'
+          check /robots.txt                     200 'Sitemap:'
+          check /assets/valley.css              200
+          check /assets/valley.webp             200
+          check /desk/login.php                 200
+          check /data/blog.sqlite               404
+          check /lib/db.php                     404
+          check /no-such-post                   404
+          docker exec blog php bin/sync-subscribers.php || { echo "FAIL sync-subscribers"; fail=1; }
+          if [ $fail -ne 0 ]; then docker logs blog; exit 1; fi
+
+      - name: Concurrent requests
+        run: |
+          # Workers should answer 20 parallel homepage requests without errors.
+          seq 20 | xargs -P 20 -I{} curl -fs -o /dev/null http://127.0.0.1:8080/

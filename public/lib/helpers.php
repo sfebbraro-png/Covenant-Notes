@@ -20,6 +20,14 @@ function save_setting($key, $value) {
     $stmt->execute(array($key, $value));
 }
 
+// The Buttondown key: the BUTTONDOWN_API_KEY environment variable wins over
+// the key saved under Settings in the desk.
+function newsletter_api_key() {
+    $environment_key = getenv('BUTTONDOWN_API_KEY');
+    if ($environment_key !== false && trim($environment_key) !== '') return trim($environment_key);
+    return trim(setting('newsletter_api_key'));
+}
+
 function site_url($path = '') {
     $base = rtrim(setting('site_url', 'https://thecovenantblog.org'), '/');
     return $base . $path;
