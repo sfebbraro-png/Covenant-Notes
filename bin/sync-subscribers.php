@@ -32,19 +32,25 @@ foreach ($pending as $row) {
     ));
     $body = (string)curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+
+    // Buttondown explains a refusal in a JSON body, usually {"code": "..."}.
+    // Log only that code (or the field names), never the address itself.
+    $reply = json_decode($body, true);
+    $reason = is_array($reply)
+        ? (isset($reply['code']) && is_string($reply['code']) ? $reply['code'] : 'fields: ' . implode(',', array_keys($reply)))
+        : 'no JSON body';
 
     if ($code >= 200 && $code < 300) {
         $mark->execute(array(1, $row['id']));
-    } elseif ($code === 409 || stripos($body, 'already') !== false) {
+    } elseif ($code === 409 || stripos($reason, 'already') !== false || stripos($reason, 'exists') !== false) {
         $mark->execute(array(1, $row['id']));
     } elseif ($code === 429 || $code === 0 || $code >= 500 || $code === 401 || $code === 403) {
         // Rate limited, unreachable, server error or a bad key: stop here and
         // leave everything queued for the next run.
-        fwrite(STDERR, "sync-subscribers: Buttondown returned HTTP $code, will retry\n");
+        fwrite(STDERR, "sync-subscribers: Buttondown returned HTTP $code ($reason), will retry\n");
         break;
     } else {
         $mark->execute(array(-1, $row['id']));
-        fwrite(STDERR, "sync-subscribers: subscriber {$row['id']} rejected (HTTP $code)\n");
+        fwrite(STDERR, "sync-subscribers: subscriber {$row['id']} rejected (HTTP $code, $reason)\n");
     }
 }
