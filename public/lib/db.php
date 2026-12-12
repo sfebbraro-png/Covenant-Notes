@@ -33,6 +33,23 @@ function db() {
  * the writer has customized in the desk.
  */
 function db_migrate($pdo) {
+    db_migrate_once($pdo, 'newsletter_environment_only_v1', function ($db) {
+        $db->exec('PRAGMA secure_delete = ON');
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            $db->exec("DELETE FROM settings WHERE key = 'newsletter_api_key'");
+            if (!in_array('signup_ip', $db->query('PRAGMA table_info(subscribers)')->fetchAll(PDO::FETCH_COLUMN, 1), true)) {
+                $db->exec('ALTER TABLE subscribers ADD COLUMN signup_ip TEXT');
+            }
+            $held = $db->query('SELECT COUNT(*) FROM subscribers WHERE synced = 0 AND signup_ip IS NULL')->fetchColumn();
+            $db->exec('COMMIT');
+            error_log("Newsletter migration complete. Pending legacy signups without IP: " . (int)$held);
+        } catch (Throwable $e) {
+            $db->exec('ROLLBACK');
+            throw $e;
+        }
+    });
+
     $columns = array();
     foreach ($pdo->query('PRAGMA table_info(posts)') as $column) $columns[] = $column['name'];
     if (!in_array('scripture', $columns, true)) {
@@ -296,7 +313,6 @@ function db_init($pdo) {
         'newsletter_heading' => 'Receive new writing in your inbox.',
         'footer_note'        => 'Made for careful reading.',
         'post_footer'        => '',
-        'newsletter_api_key' => '',
         'admin_password_hash'=> '',
     );
     $stmt = $pdo->prepare('INSERT INTO settings (key, value) VALUES (?, ?)');

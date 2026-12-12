@@ -154,7 +154,7 @@ $home_title = $home_seo_title !== '' ? $home_seo_title : setting('site_title') .
 <p>Receive new devotionals and essays by email.</p>
 <?php if($signup): ?>
 <?php if(isset($_GET['sub_error'])): ?><p role="alert">Please enter a valid email address.</p><?php endif ?>
-<form method="post" action="/subscribe.php"><?= csrf_field() ?>
+<form method="post" action="/subscribe.php"><?= newsletter_fields() ?>
 <input type="email" name="email" required autocomplete="email" placeholder="Your email address" aria-label="Your email address">
 <button class="btn">Subscribe</button></form>
 <?php else: ?><a class="btn" href="/?signup=1#subscribe">Join the newsletter <svg><use href="#arrow"/></svg></a><?php endif ?>

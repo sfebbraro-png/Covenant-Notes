@@ -14,14 +14,15 @@ require __DIR__ . '/../public/lib/helpers.php';
 $api_key = newsletter_api_key();
 if ($api_key === '') exit(0);
 
-$pending = db()->query('SELECT id, email FROM subscribers WHERE synced = 0 ORDER BY id LIMIT 50')->fetchAll();
-$mark = db()->prepare('UPDATE subscribers SET synced = ? WHERE id = ?');
+// Leave pre-rotation entries without a verifiable signup IP for review.
+$pending = db()->query('SELECT id, email, signup_ip FROM subscribers WHERE synced = 0 AND signup_ip IS NOT NULL ORDER BY id LIMIT 50')->fetchAll();
+$mark = db()->prepare('UPDATE subscribers SET synced = ?, signup_ip = NULL WHERE id = ?');
 
 foreach ($pending as $row) {
     $ch = curl_init('https://api.buttondown.com/v1/subscribers');
     curl_setopt_array($ch, array(
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode(array('email_address' => $row['email'])),
+        CURLOPT_POSTFIELDS => json_encode(array('email_address' => $row['email'], 'ip_address' => $row['signup_ip'])),
         CURLOPT_HTTPHEADER => array(
             'Authorization: Token ' . $api_key,
             'Content-Type: application/json',

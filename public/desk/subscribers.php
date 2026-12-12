@@ -29,8 +29,7 @@ flash();
 ?>
 <div class="desk-card">
   <?php if (!$has_key): ?>
-  <div class="notice" style="margin:0 0 1.4rem">Subscribers are being stored here on the site. Add your
-    newsletter API key under <a href="settings.php">Settings</a> and new subscribers will also be sent
+  <div class="notice" style="margin:0 0 1.4rem">Subscribers are being stored here on the site. Set BUTTONDOWN_API_KEY in Railway and new subscribers will also be sent
     to your email service automatically, within a minute or two of signing up.</div>
   <?php endif; ?>
   <div class="btn-row" style="margin:0 0 1.4rem">

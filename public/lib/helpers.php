@@ -20,12 +20,22 @@ function save_setting($key, $value) {
     $stmt->execute(array($key, $value));
 }
 
-// The Buttondown key: the BUTTONDOWN_API_KEY environment variable wins over
-// the key saved under Settings in the desk.
 function newsletter_api_key() {
-    $environment_key = getenv('BUTTONDOWN_API_KEY');
-    if ($environment_key !== false && trim($environment_key) !== '') return trim($environment_key);
-    return trim(setting('newsletter_api_key'));
+    return trim((string)getenv('BUTTONDOWN_API_KEY'));
+}
+
+function newsletter_fields() {
+    return csrf_field() . '<label hidden aria-hidden="true" style="display:none!important">Leave blank'
+        . '<input type="text" name="company_website" tabindex="-1" autocomplete="off"></label>';
+}
+
+function newsletter_ip() {
+    // Railway sets X-Real-IP at its public edge. Never accept a form field
+    // or the client-controlled start of a forwarded address chain.
+    $ip = getenv('RAILWAY_SERVICE_ID')
+        ? ($_SERVER['HTTP_X_REAL_IP'] ?? '')
+        : ($_SERVER['REMOTE_ADDR'] ?? '');
+    return filter_var(trim($ip), FILTER_VALIDATE_IP) ?: null;
 }
 
 function site_url($path = '') {

@@ -7,12 +7,6 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
 
-    if (isset($_POST['newsletter_api_key'])) {
-        save_setting('newsletter_api_key', trim($_POST['newsletter_api_key']));
-        flash('Newsletter settings saved.');
-        redirect('settings.php');
-    }
-
     if (isset($_POST['new_password'])) {
         $current = isset($_POST['current_password']) ? $_POST['current_password'] : '';
         $new     = $_POST['new_password'];
@@ -37,22 +31,9 @@ if ($error) echo '<div class="notice error">' . e($error) . '</div>';
 ?>
 <div class="desk-card">
   <h2>Newsletter service</h2>
-  <p>New subscribers are always stored on this site. Add your Buttondown API key and each new
-     subscriber will also be created in your Buttondown account automatically.</p>
-  <?php if (getenv('BUTTONDOWN_API_KEY')): ?>
-    <div class="notice">Buttondown is securely configured through Railway. The private deployment setting takes precedence over the field below.</div>
-  <?php endif; ?>
-  <form method="post">
-    <?= csrf_field() ?>
-    <div class="field">
-      <label for="newsletter_api_key">API key</label>
-      <input type="text" id="newsletter_api_key" name="newsletter_api_key"
-             value="<?= e(setting('newsletter_api_key')) ?>" autocomplete="off">
-      <div class="hint">Found in your newsletter account under Settings &rarr; API. Leave blank to
-        only store subscribers here.</div>
-    </div>
-    <button class="btn" type="submit">Save</button>
-  </form>
+  <div class="notice"><?= newsletter_api_key() !== ''
+      ? 'Buttondown is configured through Railway.'
+      : 'Set BUTTONDOWN_API_KEY in Railway to sync newsletter signups.' ?></div>
 </div>
 
 <div class="desk-card">
